@@ -28,6 +28,8 @@ Das Spiel schlägt 10 Punkte vor, wenn der Anfangsbuchstabe stimmt. Ob das Wort 
 
 Unter «Zusammen spielen» erhältst du einen Link. Wer ihn öffnet, spielt auf dem eigenen Gerät mit denselben Kategorien und derselben Buchstabenfolge.
 
+Oben steht dann eine Kennung mit der Anzahl gezogener Buchstaben. Ist beides bei allen gleich, bekommt ihr denselben nächsten Buchstaben. Wer später dazukommt, steigt mit einem neu kopierten Link beim aktuellen Stand ein.
+
 Die Geräte sind nicht live verbunden. Zieht den Buchstaben gleichzeitig und vergleicht danach mündlich oder per Chat. Überspringt ihr einen Buchstaben, müssen es alle tun.
 
 ## Anpassen

@@ -56,7 +56,9 @@ h1 img{display:block;width:100%;height:auto;max-height:34vh;object-fit:contain}
 
 <style>
 main{width:100%;max-width:860px;margin-inline:auto;padding:24px 32px 48px}
-nav{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end;margin-bottom:24px}
+nav{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end;align-items:center;margin-bottom:24px}
+#sync{margin:0 auto 0 0}
+#joined{margin:0 0 32px;padding:12px 16px;border-radius:18px 5px;background:var(--ch-selection);color:var(--ch-on-selection)}
 /* Kategorien als Wegweiser an einem Pfosten, Goldton aus Jade */
 #rows{position:relative}
 #rows::before{content:"";position:absolute;left:22px;top:-18px;bottom:-10px;width:12px;border-radius:6px 6px 0 0;background:var(--ch-border)}
@@ -94,15 +96,15 @@ h1 img{width:auto;height:150px;max-height:none;margin:auto}
 #info{font-size:15px;line-height:20px;margin:0}
 .acts{margin:0;gap:6px}.acts button{padding-inline:6px;font-size:15px}
 main{padding:16px 16px 40px}
-nav{justify-content:center;gap:8px}nav button{flex:1;padding-inline:6px;font-size:15px}
+nav{justify-content:center;gap:8px}#sync{flex:1 0 100%;text-align:center}nav button{flex:1;padding-inline:6px;font-size:15px}
 .row{--vor:4px;grid-template-columns:128px minmax(0,1fr);gap:8px}
 .row label{font-size:14px;padding:4px 20px 4px 10px;clip-path:polygon(0 0,calc(100% - 15px) 0,100% 50%,calc(100% - 15px) 100%,0 100%)}
 .pts{flex:1 1 180px;max-width:200px}.pts button{flex:1;width:auto}
 }
 </style>
 <main>
-<nav aria-label="Spiel"><button id="openSet">Spiel anpassen</button><button id="openShare">Zusammen spielen</button></nav>
-<div id="rows" lang="de"></div><p id="hint" role="status"></p>
+<nav aria-label="Spiel"><p id="sync" hidden></p><button id="openSet">Spiel anpassen</button><button id="openShare">Zusammen spielen</button></nav>
+<p id="joined" role="status" hidden></p><div id="rows" lang="de"></div><p id="hint" role="status"></p>
 <section id="hist"><div class="tot"><h2 id="sum"></h2><button id="undo">Letzte Runde korrigieren</button><button id="fresh">Neues Spiel</button></div><div id="rounds"></div></section>
 </main>
 </div>
@@ -140,7 +142,7 @@ dialog p{margin:0 0 12px}
 <p id="joinMsg" role="status" style="margin-top:8px"></p>
 <div class="end" style="margin-top:0"><button id="joinGo">Spiel übernehmen</button><button id="shareOk">Schliessen</button></div></dialog>
 
-<dialog id="ask" aria-labelledby="t3"><h2 id="t3">Neues Spiel starten?</h2><p>Runden und Punkte werden gelöscht. Deine Kategorien bleiben.</p>
+<dialog id="ask" aria-labelledby="t3"><h2 id="t3">Neues Spiel starten?</h2><p>Runden und Punkte werden gelöscht. Deine Kategorien bleiben. Spielt ihr zusammen, schick danach allen den neuen Link.</p>
 <div class="end"><button id="askNo" autofocus>Weiterspielen</button><button class="main" id="askYes">Neues Spiel starten</button></div></dialog>
 
 <script>
@@ -172,7 +174,7 @@ const total=r=>r.items.reduce((s,i)=>s+i.p,0);
 const sumPts=()=>S.cats.reduce((s,c)=>s+(S.pts[c.id]||0),0);
 
 function encode(){
-  const b=new TextEncoder().encode(JSON.stringify({c:S.cats.map(c=>c.n),t:S.secs,o:S.off.join(''),s:S.seed}));
+  const b=new TextEncoder().encode(JSON.stringify({c:S.cats.map(c=>c.n),t:S.secs,o:S.off.join(''),s:S.seed,u:S.used.join('')}));
   return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 function decode(t){
@@ -180,17 +182,31 @@ function decode(t){
     const raw=t.trim().split('#').pop().replace(/-/g,'+').replace(/_/g,'/');
     const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw),c=>c.charCodeAt(0))));
     if(!Array.isArray(d.c)||!d.c.length||!Number.isInteger(d.s))return null;
-    return{c:d.c.slice(0,30).map(n=>String(n).slice(0,40)),t:Math.min(3600,Math.max(0,Number(d.t)||0)),o:ABC.filter(l=>String(d.o).includes(l)),s:d.s};
+    return{c:d.c.slice(0,30).map(n=>String(n).slice(0,40)),t:Math.min(3600,Math.max(0,Number(d.t)||0)),o:ABC.filter(l=>String(d.o).includes(l)),s:d.s,u:ABC.filter(l=>String(d.u||'').includes(l))};
   }catch{return null}
 }
 function adopt(d){
-  if(d.s===S.seed&&d.c.join('|')===S.cats.map(c=>c.n).join('|')){S.secs=d.t;S.off=d.o;return}
-  S={...fresh(),mode:S.mode,cats:mkCats(d.c),secs:d.t,off:d.o,seed:d.s};
+  // Gleiches Spiel: eigene Punkte behalten, nur den Stand der Buchstaben angleichen.
+  if(d.s===S.seed&&d.c.join('|')===S.cats.map(c=>c.n).join('|')){S.secs=d.t;S.off=d.o;if(S.phase==='idle'&&d.u.length>S.used.length)S.used=d.u}
+  else S={...fresh(),mode:S.mode,cats:mkCats(d.c),secs:d.t,off:d.o,seed:d.s,used:d.u};
+  S.shared=S.joined=true;
+}
+// Kurze Kennung aus allem, was bei allen gleich sein muss.
+function mark(){
+  let h=2166136261;
+  for(const c of JSON.stringify([S.seed,S.secs,[...S.off].sort(),S.cats.map(c=>c.n.trim())]))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;
+  const z='ACDEFGHJKLMNPQRTUVWXY34679';let o='';
+  for(let i=0;i<4;i++){o+=z[h%26];h=Math.floor(h/26)}
+  return o;
 }
 
 // System folgt dem Gerät, Hell und Dunkel gelten fest.
 const paint=()=>{document.documentElement.style.colorScheme={light:'light',dark:'dark'}[S.mode]||''};
 function draw(){
+  $('sync').hidden=!S.shared;
+  $('sync').innerHTML=S.shared?`Kennung <b>${mark()}</b>, ${S.used.length} ${S.used.length===1?'Buchstabe':'Buchstaben'} gezogen`:'';
+  $('joined').hidden=!S.joined;
+  $('joined').textContent=S.joined?`Du bist im gemeinsamen Spiel. Steht bei allen «Kennung ${mark()}» und dieselbe Anzahl gezogener Buchstaben, bekommt ihr denselben nächsten Buchstaben.`:'';
   document.body.dataset.phase=S.phase;
   const p=S.phase,next=nextLetter();
   $('letter').textContent=p==='idle'?'?':S.letter;
@@ -229,7 +245,7 @@ function tick(){
 function pull(){
   const l=nextLetter();
   if(!l){S.phase='idle';draw();return}
-  S.used.push(l);S.letter=l;S.ans={};S.pts={};S.phase='play';S.end=0;
+  S.used.push(l);S.joined=false;S.letter=l;S.ans={};S.pts={};S.phase='play';S.end=0;
   const begin=()=>{rolling=false;S.end=S.secs?Date.now()+S.secs*1000:0;draw();$('rows').querySelector('input')?.focus({preventScroll:true})};
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return begin();
   rolling=true;draw();$('letter').classList.add('spin');$('letter').setAttribute('aria-live','off');
@@ -303,9 +319,9 @@ $('set').onclose=()=>{S.cats=S.cats.map(c=>({...c,n:c.n.trim()})).filter(c=>c.n)
 
 const hosted=/^https?:$/.test(location.protocol)&&window.top===window.self;
 $('openShare').onclick=()=>{
-  $('shareText').textContent=`Schick ${hosted?'diesen Link':'diesen Code'} an alle. So spielt jede Person auf dem eigenen Gerät mit denselben Kategorien und derselben Buchstabenfolge. Zieht gleichzeitig und vergleicht danach eure Antworten.`;
+  $('shareText').textContent=`Schick ${hosted?'diesen Link':'diesen Code'} an alle. So spielt jede Person auf dem eigenen Gerät mit denselben Kategorien und derselben Buchstabenfolge. Zieht gleichzeitig und vergleicht danach eure Antworten. Die Geräte sind nicht live verbunden. Kontrolliert mit der Kennung ${mark()}, ob alle im selben Spiel sind.`;
   $('code').value=(hosted?location.href.split('#')[0]+'#':'')+encode();
-  $('join').value='';$('joinMsg').textContent='';$('join').removeAttribute('aria-invalid');$('share').showModal();
+  $('join').value='';S.shared=true;draw();$('joinMsg').textContent='';$('join').removeAttribute('aria-invalid');$('share').showModal();
 };
 $('copy').onclick=()=>{$('code').select();copyText($('code').value,$('copy'))};
 $('joinGo').onclick=()=>{
@@ -315,10 +331,16 @@ $('joinGo').onclick=()=>{
 };
 $('shareOk').onclick=()=>$('share').close();
 
+function fromLink(){
+  const d=location.hash.length>20&&decode(location.hash);
+  if(!d)return false;
+  adopt(d);try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+  return true;
+}
+addEventListener('hashchange',()=>{if(S&&!rolling&&fromLink()){document.querySelectorAll('dialog[open]').forEach(x=>x.close());draw()}});
 function start(data){
   S=data?.S||load()||fresh();
-  const d=location.hash.length>20&&decode(location.hash);
-  if(d){adopt(d);try{history.replaceState(null,'',location.pathname+location.search)}catch{}}
+  fromLink();
   // Neu geladen, während der Buchstabe noch rollte: Zeit jetzt starten.
   if(S.phase==='play'&&S.secs&&!S.end)S.end=Date.now()+S.secs*1000;
   paint();draw();setInterval(()=>S.phase==='play'&&tick(),250);
