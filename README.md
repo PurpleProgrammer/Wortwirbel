@@ -11,7 +11,7 @@ Das Wortspiel «Stadt, Land, Fluss» für den Browser, mit eigenen Kategorien. O
 ## So wird gespielt
 
 1. **Buchstabe ziehen:** Danach läuft die Zeit, anfangs 2 Minuten.
-2. **Ausfüllen:** Finde zu jeder Kategorie ein Wort mit diesem Buchstaben. Mit Enter springst du zum nächsten Feld. Ä, Ö und Ü zählen als A, O und U.
+2. **Ausfüllen:** Finde zu jeder Kategorie ein Wort mit diesem Buchstaben. Mit Enter oder Tab springst du zum nächsten Feld. Ä, Ö und Ü zählen als A, O und U.
 3. **Stopp:** Wer zuerst fertig ist, ruft «Stopp», und alle drücken die Schaltfläche.
 4. **Werten:** Vergleicht eure Antworten und vergebt die Punkte.
 
