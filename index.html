@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wortwirbel</title>
+<meta name="claude:search" content="Wortwirbel, das Wortspiel Stadt Land Fluss für den Browser. Man zieht einen Buchstaben, füllt gegen die Zeit alle Kategorien aus und vergibt Punkte. Kategorien, Zeit, Buchstaben und Darstellung sind anpassbar, ein Spielcode gibt allen dieselben Buchstaben. Gestaltet in Jadegrün, Creme und Gold.">
+<link rel="icon" href="icon.png">
+<style>
+/* Gestaltung: Chroma, Theme Jade, Stil Blütenblatt. Farbrollen aus chroma-project.json. Lizenz: LICENSE-Chroma.txt */
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/Inter-400.woff2)}
+@font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(fonts/Inter-700.woff2)}
+:root{color-scheme:light dark}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;--ch-canvas:light-dark(#F7F2E6,#101C17);--ch-panel:light-dark(#FFFCF5,#192822);--ch-raised:light-dark(#FFFCF5,#192822);--ch-text:light-dark(#18382D,#F1EBDD);--ch-muted:light-dark(#4B5E52,#C5D1C5);--ch-border:light-dark(#D9CEBA,#34463B);--ch-control-border:light-dark(#4B5E52,#C5D1C5);--ch-primary:light-dark(#0F3B2E,#D7B76E);--ch-on-primary:light-dark(#FFFFFF,#17291F);--ch-hover:light-dark(#DAE8DA,#294A38);--ch-pressed:light-dark(#DAE8DA,#294A38);--ch-selection:light-dark(#DAE8DA,#294A38);--ch-on-selection:light-dark(#163C2B,#DEF0D8);--ch-focus:light-dark(#18382D,#F1EBDD);--ch-success:light-dark(#0F3B2E,#D7B76E);--ch-warning:light-dark(#0F3B2E,#D7B76E);--ch-error:light-dark(#0F3B2E,#D7B76E);--ch-secondary:#C2A15A;--ch-slider-fill:light-dark(#C2A15A,#D7B76E);--ch-info:light-dark(#0F3B2E,#D7B76E);--ch-track:light-dark(#C2A15A,#D7B76E)}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ch-canvas);color:var(--ch-text);font:16px/1.5 Inter,sans-serif;overflow-x:clip}
+h2{font-size:28px;line-height:36px;margin:0}
+button,input,select,textarea{font:inherit;color:var(--ch-text)}
+button{min-height:48px;padding:6px 18px;border:1px solid var(--ch-control-border);border-radius:24px;background:var(--ch-panel);cursor:pointer;transition:background-color .12s}
+button:enabled:hover{background:var(--ch-hover);color:var(--ch-on-selection)}
+button.main{background:var(--ch-primary);color:var(--ch-on-primary);border-color:transparent;border-radius:22px 5px;font-weight:700}
+button.main:enabled:hover{background:var(--ch-primary);color:var(--ch-on-primary);outline:1px solid var(--ch-focus);outline-offset:2px}
+button:disabled{border:1px dashed var(--ch-muted);color:var(--ch-muted);background:none;cursor:default}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--ch-focus)!important;outline-offset:3px!important}
+input,select,textarea{width:100%;min-height:48px;padding:8px 16px;border:1px solid var(--ch-control-border);border-radius:23px 4px;background:var(--ch-panel)}
+input::placeholder{color:var(--ch-muted);opacity:1}
+:is(input,select,textarea):focus{outline:2px solid var(--ch-focus);outline-offset:0;box-shadow:4px 4px 0 2px var(--ch-secondary)}
+[aria-invalid=true]{border:2px dashed var(--ch-error)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+/* Links das dunkle Feld mit Buchstabe und Zeit, rechts die Antworten. */
+.game{display:grid;grid-template-columns:320px minmax(0,1fr);min-height:100dvh}
+.side{background:light-dark(#0F3B2E,#14231C)}
+.in{color-scheme:dark;color:var(--ch-text);position:sticky;top:0;padding:24px 32px}
+h1{margin:0;line-height:0}
+h1 img{display:block;width:100%;height:auto;max-height:34vh;object-fit:contain}
+.dial{text-align:center;margin-top:20px}
+#letter{width:168px;height:168px;margin:0 auto;display:grid;place-items:center;font-size:112px;line-height:1;font-weight:700;background:#FFFCF5;color:#0F3B2E;border-radius:46px 14px;box-shadow:6px 6px #C2A15A;transform:rotate(-4deg)}
+#letter.spin{animation:w .3s linear infinite}
+@keyframes w{50%{transform:rotate(5deg) scale(.94)}}
+#info{font-weight:700;font-size:20px;line-height:28px;margin-top:20px;font-variant-numeric:tabular-nums}
+.mark{height:10px;border-radius:5px;background:var(--ch-selection);margin-top:8px;overflow:hidden}
+#bar{height:100%;width:100%;border-radius:5px;background:var(--ch-slider-fill)}
+.acts{display:grid;gap:10px;margin-top:20px}
+#alt{background:none}
+</style>
+<div class="game">
+<aside class="side"><div class="in">
+<h1><img src="logo.webp" width="634" height="640" alt="Wortwirbel"></h1>
+<div class="bar"><div class="dial"><div id="letter" aria-live="polite">?</div><div class="time"><div id="info"></div><div class="mark" aria-hidden="true"><div id="bar"></div></div></div></div>
+<div class="acts"><button class="main" id="go"></button><button id="alt"></button></div></div>
+</div></aside>
+
+<style>
+main{width:100%;max-width:860px;margin-inline:auto;padding:24px 32px 48px}
+nav{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end;margin-bottom:24px}
+/* Kategorien als Wegweiser an einem Pfosten, Goldton aus Jade */
+#rows{position:relative}
+#rows::before{content:"";position:absolute;left:22px;top:-18px;bottom:-10px;width:12px;border-radius:6px 6px 0 0;background:var(--ch-border)}
+.row{position:relative;display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;align-items:center;margin-bottom:12px}
+.row label{display:flex;align-items:center;min-height:48px;padding:4px 28px 4px 16px;background:#D7B76E;color:#17291F;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,0 100%);font-weight:700;line-height:1.2;overflow-wrap:anywhere;hyphens:auto}
+/* Schild der aktiven Kategorie rückt zum Feld vor */
+.row{--vor:8px}
+.row label{transition:transform .12s cubic-bezier(.2,0,0,1)}
+.row:has(input:focus) label{transform:translateX(var(--vor))}
+.row input{font-size:18px}
+.row input:disabled{border-style:dashed;background:none}
+.ans{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;min-height:48px;border-bottom:1px solid var(--ch-border);padding-bottom:4px}
+.ans b{flex:1 1 150px;font-size:18px;overflow-wrap:anywhere}
+.ans .none{font-weight:400;color:var(--ch-muted)}
+.pts{display:flex;border:1px solid var(--ch-control-border);border-radius:23px 5px;overflow:clip;background:var(--ch-panel)}
+.pts button{width:48px;padding:0;border:0;border-radius:0;background:none}
+.pts [aria-pressed=true],.pts [aria-pressed=true]:enabled:hover{background:var(--ch-primary);color:var(--ch-on-primary);font-weight:700;border-radius:18px 5px}
+.pts button:focus-visible{outline:2px solid currentColor!important;outline-offset:-4px!important}
+#hint{margin:20px 0 0;max-width:62ch;color:var(--ch-muted)}
+#hist{margin-top:40px}
+.tot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}
+.tot h2{margin-right:auto}
+details{border-top:1px solid var(--ch-border)}
+summary{cursor:pointer;padding:12px 0;font-weight:700}
+dl{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) auto;gap:4px 16px;margin:0 0 16px}
+dt,dd{margin:0;overflow-wrap:anywhere}dt{color:var(--ch-muted)}
+@media(max-width:800px){
+.game{display:block}
+.side,.in{display:contents}
+h1{padding:12px 16px 0}
+h1 img{width:auto;height:150px;max-height:none;margin:auto}
+.bar{position:sticky;top:0;z-index:2;color-scheme:dark;color:var(--ch-text);background:#14231C;padding:10px 16px;margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:center}
+.dial{margin:0;display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:center;text-align:left}
+#letter{width:68px;height:68px;font-size:44px;border-radius:20px 7px;box-shadow:3px 3px #C2A15A}
+#info{font-size:15px;line-height:20px;margin:0}
+.acts{margin:0;gap:6px}.acts button{padding-inline:6px;font-size:15px}
+main{padding:16px 16px 40px}
+nav{justify-content:center;gap:8px}nav button{flex:1;padding-inline:6px;font-size:15px}
+.row{--vor:4px;grid-template-columns:128px minmax(0,1fr);gap:8px}
+.row label{font-size:14px;padding:4px 20px 4px 10px;clip-path:polygon(0 0,calc(100% - 15px) 0,100% 50%,calc(100% - 15px) 100%,0 100%)}
+.pts{flex:1 1 180px;max-width:200px}.pts button{flex:1;width:auto}
+}
+</style>
+<main>
+<nav aria-label="Spiel"><button id="openSet">Spiel anpassen</button><button id="openShare">Zusammen spielen</button></nav>
+<div id="rows" lang="de"></div><p id="hint" role="status"></p>
+<section id="hist"><div class="tot"><h2 id="sum"></h2><button id="undo">Letzte Runde korrigieren</button><button id="fresh">Neues Spiel</button></div><div id="rounds"></div></section>
+</main>
+</div>
+
+<style>
+dialog{width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 24px);border:1px solid var(--ch-border);border-radius:18px;padding:24px;background:var(--ch-canvas);color:var(--ch-text);box-shadow:0 12px 32px #0000002e}
+dialog::backdrop{background:#0a1712b3}
+dialog h2{margin-bottom:12px}
+dialog h3{margin:24px 0 8px;font-size:16px}
+dialog p{margin:0 0 12px}
+.cat{display:flex;gap:6px;margin-bottom:8px}
+.cat input{flex:1}.cat button{width:48px;padding:0;flex:none}
+#abc{display:flex;flex-wrap:wrap;gap:6px}
+#abc button{width:48px;padding:0;border-radius:16px 5px;text-decoration:line-through;color:var(--ch-muted)}
+#abc [aria-pressed=true]{background:var(--ch-primary);color:var(--ch-on-primary);font-weight:700;text-decoration:none}
+.end{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+</style>
+<dialog id="set" aria-labelledby="t1"><h2 id="t1">Spiel anpassen</h2>
+<h3 style="margin-top:0">Kategorien</h3>
+<div id="cats"></div>
+<div class="end" style="margin-top:8px"><button id="addCat">Kategorie hinzufügen</button><button id="stdCat">Standard laden</button></div>
+<h3><label for="secs">Zeit pro Runde</label></h3>
+<select id="secs"><option value="0">Ohne Zeitlimit</option><option value="60">1 Minute</option><option value="90">1½ Minuten</option><option value="120">2 Minuten</option><option value="180">3 Minuten</option><option value="300">5 Minuten</option></select>
+<h3><label for="mode">Darstellung</label></h3>
+<select id="mode"><option value="system">Wie das Gerät</option><option value="light">Hell</option><option value="dark">Dunkel</option></select>
+<h3>Buchstaben im Spiel</h3><div id="abc"></div>
+<div class="end"><button class="main" id="setOk">Fertig</button></div></dialog>
+
+<dialog id="share" aria-labelledby="t2"><h2 id="t2">Zusammen spielen</h2>
+<p id="shareText"></p>
+<textarea id="code" rows="4" readonly aria-label="Dein Spielcode"></textarea>
+<div class="end" style="margin-top:8px"><button class="main" id="copy">Kopieren</button></div>
+<h3><label for="join">Code von jemandem übernehmen</label></h3>
+<input id="join" autocomplete="off" placeholder="Code oder Link einfügen">
+<p id="joinMsg" role="status" style="margin-top:8px"></p>
+<div class="end" style="margin-top:0"><button id="joinGo">Spiel übernehmen</button><button id="shareOk">Schliessen</button></div></dialog>
+
+<dialog id="ask" aria-labelledby="t3"><h2 id="t3">Neues Spiel starten?</h2><p>Runden und Punkte werden gelöscht. Deine Kategorien bleiben.</p>
+<div class="end"><button id="askNo" autofocus>Weiterspielen</button><button class="main" id="askYes">Neues Spiel starten</button></div></dialog>
+
+<script>
+{
+// Standardkategorien: hier dauerhaft ändern, falls du eine eigene Version veröffentlichst.
+const STANDARD=['Stadt','Land','Weihnachten','Tiere','Familie','Beruf','Vornamen','Essen','Farbe'];
+const ABC=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],KEY='stadt-land-v1';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const newSeed=()=>Math.floor(Math.random()*2**31);
+let uid=Date.now();
+const mkCats=a=>a.map(n=>({id:'k'+uid++,n}));
+const fresh=()=>({cats:mkCats(STANDARD),secs:120,off:['Q','X','Y'],seed:newSeed(),used:[],rounds:[],phase:'idle',letter:'',ans:{},pts:{},end:0,mode:'system'});
+let S,rolling=false;
+
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY));return d&&Array.isArray(d.cats)?{...fresh(),...d}:null}catch{return null}};
+
+// Gleiche Startzahl ergibt bei allen dieselbe Buchstabenreihenfolge.
+function order(seed){
+  const a=[...ABC];let x=seed>>>0;
+  const r=()=>{x=(x+0x6D2B79F5)>>>0;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/2**32};
+  for(let i=25;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  return a;
+}
+const nextLetter=()=>order(S.seed).find(l=>!S.used.includes(l)&&!S.off.includes(l));
+const fits=t=>t.trim().normalize('NFD').toUpperCase().startsWith(S.letter);
+const total=r=>r.items.reduce((s,i)=>s+i.p,0);
+const sumPts=()=>S.cats.reduce((s,c)=>s+(S.pts[c.id]||0),0);
+
+function encode(){
+  const b=new TextEncoder().encode(JSON.stringify({c:S.cats.map(c=>c.n),t:S.secs,o:S.off.join(''),s:S.seed}));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function decode(t){
+  try{
+    const raw=t.trim().split('#').pop().replace(/-/g,'+').replace(/_/g,'/');
+    const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw),c=>c.charCodeAt(0))));
+    if(!Array.isArray(d.c)||!d.c.length||!Number.isInteger(d.s))return null;
+    return{c:d.c.slice(0,30).map(n=>String(n).slice(0,40)),t:Math.min(3600,Math.max(0,Number(d.t)||0)),o:ABC.filter(l=>String(d.o).includes(l)),s:d.s};
+  }catch{return null}
+}
+function adopt(d){
+  if(d.s===S.seed&&d.c.join('|')===S.cats.map(c=>c.n).join('|')){S.secs=d.t;S.off=d.o;return}
+  S={...fresh(),mode:S.mode,cats:mkCats(d.c),secs:d.t,off:d.o,seed:d.s};
+}
+
+// System folgt dem Gerät, Hell und Dunkel gelten fest.
+const paint=()=>{document.documentElement.style.colorScheme={light:'light',dark:'dark'}[S.mode]||''};
+function draw(){
+  document.body.dataset.phase=S.phase;
+  const p=S.phase,next=nextLetter();
+  $('letter').textContent=p==='idle'?'?':S.letter;
+  $('go').textContent={idle:'Buchstabe ziehen',play:'Stopp',score:'Runde werten'}[p];
+  $('go').disabled=rolling||(p==='idle'&&!next);
+  $('alt').hidden=p==='idle';
+  $('alt').disabled=rolling;
+  $('alt').textContent=p==='play'?'Buchstabe überspringen':'Antworten kopieren';
+  $('rows').innerHTML=S.cats.map(c=>{
+    const a=S.ans[c.id]||'';
+    return `<div class="row"><label for="${c.id}">${esc(c.n)}</label>`+(p==='score'
+      ?`<div class="ans" id="${c.id}"><b class="${a?'':'none'}">${a?esc(a):'Leer'}</b><div class="pts" role="group" aria-label="Punkte für ${esc(c.n)}">${[0,5,10,20].map(v=>`<button data-c="${c.id}" data-v="${v}" aria-pressed="${(S.pts[c.id]||0)===v}">${v}</button>`).join('')}</div></div>`
+      :`<input id="${c.id}" value="${esc(a)}" maxlength="60" autocomplete="off" autocapitalize="words" enterkeyhint="next" ${p==='play'&&!rolling?`placeholder="${S.letter} …"`:'disabled'}>`)+'</div>'}).join('');
+  $('hint').textContent=p==='idle'
+    ?(next?'Zieh einen Buchstaben und finde zu jeder Kategorie ein Wort, das damit beginnt.':'Alle Buchstaben sind gespielt. Starte ein neues Spiel oder nimm weitere Buchstaben dazu.')
+    :p==='play'?'Mit Enter springst du zur nächsten Kategorie. Ä, Ö und Ü zählen als A, O und U.'
+    :'Vergleicht eure Antworten: 20 Punkte, wenn nur du etwas hast, 10 für ein einmaliges Wort, 5 für ein doppeltes, 0 für falsch oder leer.';
+  $('hist').hidden=!S.rounds.length;
+  $('sum').textContent=S.rounds.length?`${S.rounds.reduce((s,r)=>s+total(r),0)} Punkte nach ${S.rounds.length} ${S.rounds.length===1?'Runde':'Runden'}`:'Noch keine Runde gewertet';
+  $('undo').hidden=!S.rounds.length||p!=='idle';
+  $('rounds').innerHTML=S.rounds.map(r=>`<details><summary>${esc(r.l)}: ${total(r)} Punkte</summary><dl>${r.items.map(i=>`<dt>${esc(i.n)}</dt><dd>${esc(i.a)||'–'}</dd><dd>${i.p}</dd>`).join('')}</dl></details>`).reverse().join('');
+  tick();save();
+}
+function tick(){
+  const p=S.phase;
+  if(p==='play'&&!rolling&&S.secs&&S.end){
+    const left=Math.max(0,S.end-Date.now()),s=Math.ceil(left/1000);
+    $('bar').style.width=Math.min(100,left/S.secs/10)+'%';
+    $('info').textContent=`Noch ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+    if(!left)stop();
+    return;
+  }
+  $('bar').style.width='100%';
+  $('info').textContent=p==='score'?`${sumPts()} Punkte`:p==='play'&&!rolling?'Ohne Zeitlimit':`Runde ${S.rounds.length+1}`;
+}
+function pull(){
+  const l=nextLetter();
+  if(!l){S.phase='idle';draw();return}
+  S.used.push(l);S.letter=l;S.ans={};S.pts={};S.phase='play';S.end=0;
+  const begin=()=>{rolling=false;S.end=S.secs?Date.now()+S.secs*1000:0;draw();$('rows').querySelector('input')?.focus({preventScroll:true})};
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return begin();
+  rolling=true;draw();$('letter').classList.add('spin');$('letter').setAttribute('aria-live','off');
+  let n=0;const t=setInterval(()=>{
+    $('letter').textContent=ABC[Math.floor(Math.random()*26)];
+    if(++n>12){clearInterval(t);$('letter').classList.remove('spin');$('letter').setAttribute('aria-live','polite');begin()}
+  },70);
+}
+function stop(){
+  S.phase='score';S.end=0;
+  for(const c of S.cats)S.pts[c.id]=fits(S.ans[c.id]||'')?10:0;
+  draw();
+}
+function score(){
+  S.rounds.push({l:S.letter,items:S.cats.map(c=>({id:c.id,n:c.n,a:(S.ans[c.id]||'').trim(),p:S.pts[c.id]||0}))});
+  S.phase='idle';S.ans={};S.pts={};draw();
+}
+async function copyText(t,btn){
+  const old=btn.textContent;
+  try{await navigator.clipboard.writeText(t);btn.textContent='Kopiert'}catch{btn.textContent='Kopieren blockiert'}
+  setTimeout(()=>{btn.textContent=old;if(btn.id==='alt')draw()},1500);
+}
+
+$('go').onclick=()=>({idle:pull,play:stop,score})[S.phase]();
+$('alt').onclick=()=>S.phase==='play'?pull():copyText(`Wortwirbel, Buchstabe ${S.letter}\n`+S.cats.map(c=>`${c.n}: ${(S.ans[c.id]||'').trim()||'–'}`).join('\n'),$('alt'));
+$('rows').oninput=e=>{S.ans[e.target.id]=e.target.value;save()};
+$('rows').onkeydown=e=>{
+  if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.isComposing)return;
+  const a=[...$('rows').querySelectorAll('input')];(a[a.indexOf(e.target)+1]||$('go')).focus();e.preventDefault();
+};
+$('rows').onclick=e=>{
+  const b=e.target.closest('[data-v]');if(!b)return;
+  S.pts[b.dataset.c]=+b.dataset.v;
+  for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);
+  tick();save();
+};
+$('undo').onclick=()=>{
+  const r=S.rounds.pop();S.letter=r.l;S.phase='score';S.ans={};S.pts={};
+  // Frühere Kategorien der Runde wiederfinden, auch wenn sie umbenannt wurden.
+  for(const i of r.items){if(!S.cats.some(c=>c.id===i.id))S.cats.push({id:i.id,n:i.n});S.ans[i.id]=i.a;S.pts[i.id]=i.p}
+  draw();
+};
+$('fresh').onclick=()=>$('ask').showModal();
+$('askNo').onclick=()=>$('ask').close();
+$('askYes').onclick=()=>{S={...fresh(),mode:S.mode,cats:S.cats,secs:S.secs,off:S.off};$('ask').close();draw()};
+
+function drawSet(){
+  $('cats').innerHTML=S.cats.map((c,i)=>`<div class="cat"><input data-i="${i}" value="${esc(c.n)}" maxlength="40" aria-label="Kategorie ${i+1}"><button data-up="${i}" aria-label="${esc(c.n)} nach oben" ${i?'':'disabled'}>↑</button><button data-del="${i}" aria-label="${esc(c.n)} entfernen" ${S.cats.length>1?'':'disabled'}>×</button></div>`).join('');
+  $('secs').value=S.secs;$('mode').value=S.mode;
+  $('abc').innerHTML=ABC.map(l=>`<button data-l="${l}" aria-pressed="${!S.off.includes(l)}">${l}</button>`).join('');
+}
+$('openSet').onclick=()=>{drawSet();$('set').showModal()};
+$('cats').oninput=e=>{S.cats[e.target.dataset.i].n=e.target.value;save()};
+$('cats').onclick=e=>{
+  const {up,del}=e.target.dataset;
+  if(up){const i=+up;[S.cats[i-1],S.cats[i]]=[S.cats[i],S.cats[i-1]]}
+  else if(del)S.cats.splice(+del,1);else return;
+  save();drawSet();
+};
+$('addCat').onclick=()=>{S.cats.push(...mkCats(['']));drawSet();$('cats').lastElementChild.firstElementChild.focus()};
+$('stdCat').onclick=()=>{S.cats=mkCats(STANDARD);drawSet()};
+$('secs').onchange=e=>{S.secs=+e.target.value;if(S.phase==='play')S.end=S.secs?Date.now()+S.secs*1000:0;save()};
+$('mode').onchange=e=>{S.mode=e.target.value;paint();save()};
+$('abc').onclick=e=>{
+  const l=e.target.dataset.l;if(!l)return;
+  if(S.off.includes(l))S.off=S.off.filter(x=>x!==l);else if(S.off.length<25)S.off.push(l);
+  e.target.setAttribute('aria-pressed',!S.off.includes(l));save();
+};
+$('setOk').onclick=()=>$('set').close();
+$('set').onclose=()=>{S.cats=S.cats.map(c=>({...c,n:c.n.trim()})).filter(c=>c.n);if(!S.cats.length)S.cats=mkCats(STANDARD);draw()};
+
+const hosted=/^https?:$/.test(location.protocol)&&window.top===window.self;
+$('openShare').onclick=()=>{
+  $('shareText').textContent=`Schick ${hosted?'diesen Link':'diesen Code'} an alle. So spielt jede Person auf dem eigenen Gerät mit denselben Kategorien und derselben Buchstabenfolge. Zieht gleichzeitig und vergleicht danach eure Antworten.`;
+  $('code').value=(hosted?location.href.split('#')[0]+'#':'')+encode();
+  $('join').value='';$('joinMsg').textContent='';$('join').removeAttribute('aria-invalid');$('share').showModal();
+};
+$('copy').onclick=()=>{$('code').select();copyText($('code').value,$('copy'))};
+$('joinGo').onclick=()=>{
+  const d=decode($('join').value);
+  if(!d){$('joinMsg').textContent='Dieser Code ist unvollständig. Kopiere ihn nochmals ganz.';$('join').setAttribute('aria-invalid','true');$('join').focus();return}
+  adopt(d);$('share').close();draw();
+};
+$('shareOk').onclick=()=>$('share').close();
+
+function start(data){
+  S=data?.S||load()||fresh();
+  const d=location.hash.length>20&&decode(location.hash);
+  if(d){adopt(d);try{history.replaceState(null,'',location.pathname+location.search)}catch{}}
+  // Neu geladen, während der Buchstabe noch rollte: Zeit jetzt starten.
+  if(S.phase==='play'&&S.secs&&!S.end)S.end=Date.now()+S.secs*1000;
+  paint();draw();setInterval(()=>S.phase==='play'&&tick(),250);
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({S}));
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
