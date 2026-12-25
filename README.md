@@ -55,5 +55,7 @@ Repository herunterladen und `index.html` im Browser öffnen. Einen Build-Schrit
 
 ## Gestaltung und Lizenzen
 
+- Der Code von Wortwirbel steht unter der [MIT-Lizenz](LICENSE). Copyright (c) 2026 PurpleProgrammer.
+- Ausgenommen ist das Wortwirbel-Logo (`logo.webp`, `icon.png` und die Abbildung in `vorschau.png`). Alle Rechte daran bleiben vorbehalten. Verwende für eigene Versionen ein eigenes Logo.
 - Gestaltet mit [Chroma](https://github.com/PurpleProgrammer/Chroma), Theme Jade. MIT-Lizenz, siehe [LICENSE-Chroma.txt](LICENSE-Chroma.txt).
 - Schrift Inter unter der SIL Open Font License 1.1, siehe [Inter-OFL.txt](fonts/Inter-OFL.txt).
